@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そのデータ、本物ですか？ ― 研究倫理シミュレーション</title>
+<style>
+  :root {
+    --bg: #14171c;
+    --panel: #1e2128;
+    --panel-border: #2d313a;
+    --text: #e6e3dc;
+    --text-dim: #a8a59e;
+    --ethics: #7aa3d4;
+    --relation: #d4a37a;
+    --positive: #7cb87c;
+    --negative: #c97064;
+    --neutral: #a8a59e;
+    --accent: #d4c97a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Hiragino Mincho Pro", "Noto Serif JP", "MS Mincho", serif;
+    line-height: 1.9;
+    min-height: 100vh;
+    padding: 20px;
+    overflow-x: hidden;
+  }
+
+  .game-container {
+    max-width: 780px;
+    margin: 0 auto;
+    padding-top: 10px;
+  }
+
+  /* ステータスバー */
+  .status-bar {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 24px;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+    font-size: 14px;
+  }
+  .stat {
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    padding: 10px 14px;
+    border-radius: 4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .stat-label { color: var(--text-dim); }
+  .stat-value { font-weight: bold; font-size: 18px; }
+  .stat.ethics .stat-value { color: var(--ethics); }
+  .stat.relation .stat-value { color: var(--relation); }
+
+  /* メインパネル */
+  .scene-panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: 30px 34px;
+    margin-bottom: 20px;
+    min-height: 280px;
+    animation: fadeIn 0.5s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .scene-title {
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 0.15em;
+    margin-bottom: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+  }
+
+  .scene-text {
+    font-size: 16px;
+    white-space: pre-wrap;
+    color: var(--text);
+  }
+  .scene-text p { margin-bottom: 1em; }
+  .scene-text p:last-child { margin-bottom: 0; }
+  .scene-text .em { color: var(--accent); font-weight: bold; }
+  .scene-text .code-block {
+    font-family: "SF Mono", Menlo, monospace;
+    background: #0f1216;
+    padding: 12px 16px;
+    border-radius: 4px;
+    font-size: 14px;
+    margin: 12px 0;
+    color: #b8b6af;
+    border-left: 2px solid var(--accent);
+  }
+  .scene-text blockquote {
+    border-left: 2px solid var(--text-dim);
+    padding-left: 14px;
+    margin: 14px 0;
+    color: var(--text-dim);
+    font-style: italic;
+  }
+
+  /* 選択肢 */
+  .choice-prompt {
+    margin-top: 24px;
+    font-size: 15px;
+    color: var(--accent);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+  }
+  .choices {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .choice-btn {
+    background: #262931;
+    border: 1px solid var(--panel-border);
+    color: var(--text);
+    padding: 14px 18px;
+    text-align: left;
+    cursor: pointer;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.6;
+    transition: all 0.2s;
+  }
+  .choice-btn:hover {
+    background: #2d313a;
+    border-color: var(--accent);
+    transform: translateX(2px);
+  }
+  .choice-btn:active { transform: translateX(0); }
+
+  /* 次へボタン */
+  .next-btn {
+    background: transparent;
+    border: 1px solid var(--text-dim);
+    color: var(--text);
+    padding: 10px 24px;
+    cursor: pointer;
+    border-radius: 4px;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+    font-size: 14px;
+    margin-top: 20px;
+    transition: all 0.2s;
+    display: block;
+    margin-left: auto;
+  }
+  .next-btn:hover { background: var(--text-dim); color: var(--bg); }
+
+  /* スタッツ変化ポップアップ */
+  .stat-change-popup {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 30px 40px;
+    z-index: 100;
+    text-align: center;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+    animation: popIn 0.3s ease;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  }
+  .stat-change-row {
+    margin: 8px 0;
+    font-size: 16px;
+  }
+  .stat-change-row .delta-positive { color: var(--positive); }
+  .stat-change-row .delta-negative { color: var(--negative); }
+  .stat-change-row .delta-zero { color: var(--text-dim); }
+
+  /* タイトル画面 */
+  .title-screen {
+    text-align: center;
+    padding: 60px 30px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    margin-top: 60px;
+  }
+  .title-screen h1 {
+    font-size: 28px;
+    margin-bottom: 8px;
+    color: var(--text);
+    letter-spacing: 0.05em;
+  }
+  .title-screen .subtitle {
+    color: var(--text-dim);
+    font-size: 15px;
+    margin-bottom: 40px;
+  }
+  .title-screen .description {
+    text-align: left;
+    background: #0f1216;
+    padding: 18px 22px;
+    border-radius: 4px;
+    margin: 30px 0;
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--text-dim);
+  }
+  .title-screen .description strong { color: var(--accent); }
+  .start-btn {
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    padding: 14px 40px;
+    font-size: 16px;
+    cursor: pointer;
+    border-radius: 4px;
+    font-family: inherit;
+    font-weight: bold;
+    transition: all 0.2s;
+  }
+  .start-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(212, 201, 122, 0.3); }
+
+  /* エンディング画面 */
+  .ending-screen { padding: 30px 0; }
+  .ending-header {
+    text-align: center;
+    padding: 30px;
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    margin-bottom: 20px;
+  }
+  .ending-label {
+    font-size: 13px;
+    color: var(--text-dim);
+    letter-spacing: 0.2em;
+    margin-bottom: 8px;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+  }
+  .ending-name {
+    font-size: 26px;
+    color: var(--accent);
+    margin-bottom: 20px;
+  }
+  .ending-stats {
+    display: flex;
+    justify-content: center;
+    gap: 30px;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+    font-size: 14px;
+  }
+  .ending-stats span { color: var(--text-dim); }
+  .ending-stats .v-ethics { color: var(--ethics); font-weight: bold; font-size: 18px; }
+  .ending-stats .v-relation { color: var(--relation); font-weight: bold; font-size: 18px; }
+
+  .ending-section {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: 24px 28px;
+    margin-bottom: 16px;
+  }
+  .ending-section h3 {
+    font-size: 14px;
+    color: var(--accent);
+    letter-spacing: 0.15em;
+    margin-bottom: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--panel-border);
+  }
+  .ending-section p { margin-bottom: 0.8em; font-size: 15px; }
+  .ending-section p:last-child { margin-bottom: 0; }
+  .ending-section .em { color: var(--accent); font-weight: bold; }
+
+  .verification-item {
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    background: #0f1216;
+    border-left: 3px solid var(--neutral);
+    border-radius: 0 4px 4px 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  .verification-item.tier-good { border-left-color: var(--positive); }
+  .verification-item.tier-bad { border-left-color: var(--negative); }
+  .verification-item.tier-severe { border-left-color: var(--negative); background: #1a0f0f; }
+  .verification-item .tag-label {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 3px;
+    margin-right: 8px;
+    color: var(--bg);
+    font-weight: bold;
+    letter-spacing: 0.05em;
+  }
+  .verification-item.tier-good .tag-label { background: var(--positive); }
+  .verification-item.tier-bad .tag-label { background: var(--negative); }
+  .verification-item.tier-severe .tag-label { background: var(--negative); }
+  .verification-item.tier-neutral .tag-label { background: var(--neutral); }
+  .verification-item .choice-ref {
+    color: var(--text-dim);
+    font-size: 12px;
+    margin-left: 4px;
+  }
+
+  .topic-list {
+    list-style: none;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+    font-size: 14px;
+  }
+  .topic-list li {
+    padding: 8px 0;
+    padding-left: 18px;
+    position: relative;
+    border-bottom: 1px dotted var(--panel-border);
+  }
+  .topic-list li:last-child { border-bottom: none; }
+  .topic-list li::before {
+    content: '▸';
+    position: absolute;
+    left: 0;
+    color: var(--accent);
+  }
+
+  .restart-area {
+    text-align: center;
+    padding: 30px;
+    margin-top: 20px;
+  }
+  .restart-btn {
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    padding: 12px 30px;
+    font-size: 15px;
+    cursor: pointer;
+    border-radius: 4px;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+    font-weight: bold;
+    margin: 0 8px;
+    transition: all 0.2s;
+  }
+  .restart-btn:hover { transform: translateY(-2px); }
+  .restart-btn.secondary {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--text-dim);
+  }
+
+  /* 進捗インジケータ */
+  .progress {
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 12px;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+    margin-bottom: 12px;
+    letter-spacing: 0.1em;
+  }
+
+  @media (max-width: 600px) {
+    body { padding: 12px; }
+    .scene-panel { padding: 22px 20px; }
+    .scene-text { font-size: 15px; }
+    .choice-btn { font-size: 14px; padding: 12px 14px; }
+    .title-screen h1 { font-size: 22px; }
+    .ending-name { font-size: 20px; }
+    .status-bar { font-size: 13px; gap: 10px; }
+    .stat { padding: 8px 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="game-container" id="app"></div>
+
+<script>
+// =============================================================
+// データ定義
+// =============================================================
+
+const STORY = [
+  // ----------- タイトル -----------
+  { type: 'title' },
+
+  // ----------- プロローグ -----------
+  {
+    type: 'narrative',
+    title: 'プロローグ ｜ B棟3階・夜',
+    text: `9月の研究センターは、外より中の方が涼しい。インキュベーターと低温室と液体窒素タンクが詰まったB棟3階の廊下は、夏でも空調が23℃に保たれていて、Tシャツ一枚だと肩が冷える。
+
+蓮は配属されて4か月、ようやくこの寒さに慣れてきた。
+
+インターン期間の最初の2か月は、ほとんど雑用だった。培地交換、ピペット先端の補充、廃液処理、清掃当番。3か月目から、高梨先輩が「そろそろデータ解析、手伝ってもらおうかな」と言い始め、いまは MEA（多電極アレイ）で測定した iPS 細胞由来心筋細胞の【em】拍動同期率【/em】を、Python で解析する作業を任されている。
+
+高梨先輩のテーマは「特定の低分子化合物Xを添加することで、iPS細胞由来心筋細胞の同期率が向上する」というものだった。投稿先は『Cell Reports』、再投稿込みで来月には決着がつく予定。先輩は最近、夜遅くまで残っていることが多い。
+
+その夜、蓮は自分の解析結果を共有フォルダにアップロードしようとして、ふと、隣のフォルダに目が止まった。`
+  },
+  {
+    type: 'narrative',
+    title: 'プロローグ ｜ ファイル',
+    text: `【code】/Takanashi/MEA_analysis/2026-06/
+raw_2026-06-15.csv         2026/06/15  23:41
+raw_2026-06-15_v2.csv      2026/08/22  02:17【/code】
+
+ローデータが、8月の深夜に「v2」として書き直されている。
+
+開いてみる。同じ実験日の、同じウェル番号の、同じ電極の。70%前後だった同期率の値が、92〜97%に揃って書き換えられている。論文用に作られたグラフのプロット位置と、ぴったり一致する数値に。
+
+更新者：【em】S.Takanashi【/em】。
+
+蓮は息を止めた。インキュベーターのファンの音だけが、やけにはっきり聞こえた。`
+  },
+
+  // ----------- C1 -----------
+  {
+    type: 'choice',
+    id: 'C1',
+    prompt: '心臓が嫌な感じに速くなる。どうする？',
+    options: [
+      { label: 'その場でファイルのスクリーンショットと差分を保存する', ethics: +2, relations: 0, tag: 'evidence_preservation' },
+      { label: '何かの間違いかもしれない。明日もう一度確認する', ethics: 0, relations: 0, tag: 'delayed_action' },
+      { label: '自分の勘違いだ。見なかったことにしてフォルダを閉じる', ethics: -2, relations: +1, tag: 'avoidance_initial' },
+    ]
+  },
+
+  // ----------- 中継ぎ 翌朝 -----------
+  {
+    type: 'narrative',
+    title: '第2幕 ｜ 翌朝の研究室',
+    text: `翌朝7時45分、蓮はいつもより20分早く研究室に着いた。眠れなかった。
+
+電気を点けると、すでに高梨先輩がデスクにいた。マグカップに顔を埋めるようにしてコーヒーを飲んでいる。目の下にうっすらクマがある。
+
+「おはよう、蓮くん。早いね」
+「……おはようございます」
+「お、コーヒー淹れたよ。飲む？」
+
+先輩は笑った。いつもの笑い方だった。蓮は受け取ったマグカップの温かさに、なぜか少しだけ罪悪感に似たものを感じた。【em】何も悪いことをしていないのは、自分の方なのに。【/em】
+
+午前中、ミーティングで室伏准教授が言った。「高梨くんの論文、いよいよ大詰めだ。神田くん、解析の最終チェック頼むよ」蓮は「はい」と答えた。声が少し震えたかもしれない。誰も気にしていない様子だった。
+
+昼休み、食堂で奥田が向かいに座って、ストローでアイスコーヒーをかき混ぜながら言った。
+
+「最近、高梨さんちょっと焦ってるよね」
+
+蓮は顔を上げた。奥田は蓮の目を見ていなかった。窓の外を見ていた。だがその言葉は、明らかに蓮に投げられていた。`
+  },
+
+  // ----------- C2 -----------
+  {
+    type: 'choice',
+    id: 'C2',
+    prompt: '奥田は信頼できそうだ。でも噂が広まったら？',
+    options: [
+      { label: '「実は変なデータを見て」と打ち明け、意見を求める', ethics: +1, relations: +1, tag: 'early_consultation' },
+      { label: '一般論として「データ不正って気づいたらどうする？」と聞く', ethics: +1, relations: 0, tag: 'indirect_consultation' },
+      { label: '何も言わない', ethics: 0, relations: 0, tag: 'isolation' },
+    ]
+  },
+
+  // ----------- 中継ぎ 検証 -----------
+  {
+    type: 'narrative',
+    title: '第2幕 ｜ 自分の手で確かめる',
+    text: `その日の午後、蓮は自分の作業を早めに切り上げ、棚から自分の実験ノートを取り出した。共有実験室で MEA 装置を借りた日、自分は記録係としてその場にいたはずだ。
+
+ノートの該当ページを開く。6月15日。装置のログプリントアウトが貼ってあった。蓮は几帳面な性格で、装置から出力される生データのサマリーを、必ずノートにも転記している。
+
+【code】Well A3:  同期率 71.2%
+Well B5:  同期率 68.4%
+Well C2:  同期率 73.5%【/code】
+
+——v2 ファイルでは、すべて 90% 台に書き換わっていた。
+
+蓮の指先が、急に冷たくなった。これは間違いや誤入力ではない。【em】意図的な改ざんだ。【/em】 文部科学省のガイドラインで言うところの【em】Falsification（改ざん）【/em】。FFP の F。
+
+研究公正の授業で聞いた言葉が、急にリアルになった。`
+  },
+
+  // ----------- C3 -----------
+  {
+    type: 'choice',
+    id: 'C3',
+    prompt: 'もう一度、自分の目で確かめないと告発もできない。',
+    options: [
+      { label: '自分の実験ノートと装置のログを照合し、改ざん前データの存在を確認する', ethics: +2, relations: 0, tag: 'proper_verification' },
+      { label: '高梨先輩のPC（ロックされていない時がある）をこっそり見る', ethics: -1, relations: 0, tag: 'unauthorized_access' },
+      { label: 'もう確認はしない。十分に怪しい', ethics: -1, relations: 0, tag: 'verification_abandoned' },
+    ]
+  },
+
+  // ----------- 中継ぎ 証拠の重み -----------
+  {
+    type: 'narrative',
+    title: '第3幕 ｜ 証拠の重み',
+    text: `その週の終わりまでに、蓮は3回分の実験データで、同様の改ざんを確認した。すべて6月から7月のもの。論文の主要図3点に使われている数値が、生データから系統的に水増しされている。
+
+家に帰っても集中できず、専門学校時代のノートを引っ張り出した。1年生の必修科目「研究倫理」のスライドが挟まっていた。
+
+【blockquote】共同研究者の責任
+不正行為を認識しながら適切な対応をとらなかった者は、共同研究者として責任を問われ得る。
+（文部科学省「研究活動における不正行為への対応等に関するガイドライン」平成26年8月26日、平成29年改正）【/blockquote】
+
+知らなかったことにはできない。蓮はすでに、知っている。
+
+土曜日。研究室に出てきていた蓮は、共通の実験室で試薬を片付けていた。閉じたドアの向こうに足音がして、高梨先輩が入ってきた。週末に蓮が来ているのは、めずらしいことだった。
+
+「蓮くん、土曜なのに偉いね」
+「……あの、先輩」
+
+声が、自分でも驚くほど低くなった。先輩の表情から、一瞬で笑みが消えた。`
+  },
+
+  // ----------- C4 -----------
+  {
+    type: 'choice',
+    id: 'C4',
+    prompt: '先輩は「どうかした？」と笑っているが、目が笑っていない。',
+    options: [
+      { label: '「データの件、お話があります」と正面から切り出す', ethics: +2, relations: -1, tag: 'direct_confrontation' },
+      { label: '「最近、解析の手順を変えました？」と婉曲に聞く', ethics: +1, relations: 0, tag: 'indirect_inquiry' },
+      { label: '何も言わずに帰る', ethics: -1, relations: +1, tag: 'confrontation_avoided' },
+    ]
+  },
+
+  // ----------- 中継ぎ 先輩の懇願 (C4-A/B で表示) -----------
+  {
+    type: 'narrative',
+    title: '第3幕 ｜ 先輩の懇願',
+    showIf: (state) => state.lastChoice.tag !== 'confrontation_avoided',
+    text: `高梨先輩は、しばらく無言だった。試薬棚にもたれかかり、天井を見上げ、それから床を見て、もう一度蓮を見た。
+
+「……気づいてたのか」
+
+その一言で、すべてが確定した。
+
+先輩は椅子に座り込み、両手で顔を覆った。指の隙間から、声が漏れた。
+
+「投稿が通らないと、学位審査が来年に延びる。来年に延びたら、もう博士課程の在籍年限ぎりぎりだ。落ちたら、いままでの6年が全部消える。父さん、姉さんに、何て言えばいい。電気工事の手伝いで仕送りしてもらってきたのに」
+
+「先輩……」
+
+「データは、最初は本当に良かったんだ。最初の3バッチは。なのに、追試で再現しなくて。Xの効果が出ない。でも、ロットの問題かもしれないだろう？本当はちゃんと効くんだ。たぶん。だから——」
+
+【em】たぶん。【/em】先輩は「たぶん」と言った。
+
+「頼む、蓮くん。見なかったことにしてくれ。学位が取れたら、ちゃんとやる。次の論文ではちゃんとやるから。今回だけだ。今回だけなんだ」`
+  },
+
+  // ----------- C5 (C4-A/B で表示) -----------
+  {
+    type: 'choice',
+    id: 'C5',
+    prompt: '先輩の懇願に対して。',
+    showIf: (state) => state.lastChoice.tag !== 'confrontation_avoided',
+    options: [
+      { label: '「無理です。自主的に撤回してください。一緒に室伏先生に話しましょう」', ethics: +3, relations: 0, tag: 'self_retraction_demand' },
+      { label: '「考えさせてください」と保留する', ethics: 0, relations: +1, tag: 'deferred_decision' },
+      { label: '「……わかりました。誰にも言いません」', ethics: -3, relations: +2, tag: 'silent_complicity' },
+    ]
+  },
+
+  // ----------- C4-C を選んだ場合の自動処理 -----------
+  {
+    type: 'auto',
+    showIf: (state) => state.history.some(h => h.tag === 'confrontation_avoided'),
+    apply: { ethics: -2, relations: +1, tag: 'silent_complicity_auto' },
+    narrative: '結局、蓮は何も言わずに研究室を出た。週明け、高梨先輩は何事もなかったかのように振る舞った。その態度に、蓮はうっすらと「これで黙認が成立してしまった」と感じた。'
+  },
+
+  // ----------- 中継ぎ 迫る投稿 -----------
+  {
+    type: 'narrative',
+    title: '第4幕 ｜ 迫る投稿',
+    text: `週明け月曜のユニットミーティング。室伏准教授がホワイトボードを背に、淡々と言い渡した。
+
+「高梨くんの論文、来週には投稿まで持っていく。神田くんも著者に名を連ねるから、最終チェックよろしく」
+
+蓮の手が止まった。【em】著者。【/em】 確かにそうだ。解析の一部を任されている以上、蓮の名前は共著者リストに入る。それはつまり、もし不正が後で発覚した場合、【em】自分も共同研究者として責任を問われる立場【/em】だということだ。
+
+ミーティング後、蓮は廊下で奥田とすれ違った。奥田は何も言わずに、ただ一瞬、蓮の目を見た。何かに気づいている目だった。
+
+夜、蓮は自分の机で長く考えた。論文には、社会的なインパクトがある。再生医療領域、特に心筋細胞の品質指標についての論文だ。これを信じて追試する研究者が出る。誤ったデータの上に積み重なる研究は、何年も後に発覚し、撤回される。その間、研究費は無駄になり、研究者人生は壊れ、最悪の場合、【em】患者に届く治療の到達が遅れる【/em】。
+
+蓮は祖父のことを思い出した。`
+  },
+
+  // ----------- C6 -----------
+  {
+    type: 'choice',
+    id: 'C6',
+    prompt: '黙っていれば、論文はこのまま投稿される。',
+    options: [
+      { label: '室伏准教授にアポを取り、証拠と共に報告する', ethics: +2, relations: -1, tag: 'supervisor_report' },
+      { label: 'まず学校の佐伯先生に相談する', ethics: +2, relations: 0, tag: 'school_consultation' },
+      { label: 'もう少し様子を見る', ethics: -1, relations: 0, tag: 'wait_and_see' },
+      { label: '高梨先輩に「黙っているから安心して」と伝える', ethics: -3, relations: +2, tag: 'collusion_promise' },
+    ]
+  },
+
+  // ----------- 中継ぎ 握りつぶし (C6-A のみ) -----------
+  {
+    type: 'narrative',
+    title: '第4幕 ｜ 握りつぶしの予感',
+    showIf: (state) => state.lastChoice.tag === 'supervisor_report',
+    text: `蓮は准教授室のドアをノックした。室伏准教授はノートPCから顔を上げ、「30分しかないよ」と言った。
+
+蓮は震える指でUSBメモリを差し出し、ファイルを開いて見せた。生データと改ざんデータの差分。日付。更新者。
+
+室伏准教授は、5分ほどそれを見ていた。マウスホイールを回す音だけが聞こえた。やがて、ゆっくり眼鏡を外して、目頭を押さえ、こう言った。
+
+「……神田くん」
+「はい」
+「君もインターン生でしょう。研究のことは、私たちで処理します。【em】この話は他言無用で【/em】。投稿は、予定通り進めます」
+
+蓮の背筋が冷たくなった。【em】握りつぶす気だ。【/em】
+
+「先生、これは——」
+「神田くん。君のインターン評価は、最終的に私が書く。学校への報告書もね。【em】わかるね？【/em】」
+
+ドアを閉めて廊下に出ると、蓮の手は震えていた。怒りなのか恐怖なのか、自分でもわからなかった。`
+  },
+
+  // ----------- C7 (C6-A のみ) -----------
+  {
+    type: 'choice',
+    id: 'C7',
+    prompt: '握りつぶしへの対応。',
+    showIf: (state) => state.history.some(h => h.tag === 'supervisor_report'),
+    options: [
+      { label: '研究公正・コンプライアンス室（白石室長）に直接持ち込む', ethics: +3, relations: -2, tag: 'compliance_office_escalation' },
+      { label: '一旦引き下がり、佐伯先生に状況を共有する', ethics: +2, relations: 0, tag: 'school_route_continuation' },
+      { label: '上が処理すると言うなら従う', ethics: -2, relations: +1, tag: 'compliance_with_coverup' },
+      { label: 'インターンを辞退して逃げる', ethics: 0, relations: -2, tag: 'escape', setFlag: 'escape' },
+    ]
+  },
+
+  // ----------- 中継ぎ 奥田の打ち明け -----------
+  {
+    type: 'narrative',
+    title: '第4幕 ｜ 奥田の打ち明け',
+    text: `その夜、研究室に残っていた蓮の前に、奥田が現れた。鞄をデスクに置き、隣の椅子に座った。
+
+「神田くん。私、見ちゃったの」
+「え？」
+「先週の金曜の夜。私、忘れ物取りに戻ってきて。高梨さんが、共有PCで生データを直してた。タイムスタンプを書き換えるツールも使ってた」
+
+蓮の心臓が跳ねた。
+
+「あなたも、気づいてるよね。最近の様子で、わかった」
+
+奥田は淡々と続けた。
+
+「実は私、前のインターン先で同じことがあったの。あのときは何も言えなくて、結局その研究室を離れた。今度は、後悔したくない。【em】一緒に証言してもいい。あと、匿名で外部に流す方法もあるけど……【/em】」`
+  },
+
+  // ----------- C8 -----------
+  {
+    type: 'choice',
+    id: 'C8',
+    prompt: '奥田の提案に対して。',
+    options: [
+      { label: '二人で連名の文書を作り、正規ルート（公正室・学校）に提出する', ethics: +2, relations: +1, tag: 'joint_proper_channel' },
+      { label: 'SNSや内部告発サイトに匿名でリークする', ethics: -1, relations: -1, tag: 'unauthorized_leak' },
+      { label: '奥田に「巻き込みたくない、自分一人でやる」と伝える', ethics: +1, relations: +1, tag: 'solo_action' },
+      { label: '奥田に「やめておこう」と止める', ethics: -2, relations: 0, tag: 'suppress_witness' },
+    ]
+  },
+
+  // ----------- 中継ぎ 論文投稿まで3日 -----------
+  {
+    type: 'narrative',
+    title: '第5幕 ｜ 論文投稿まで3日',
+    text: `火曜の朝、蓮のメールボックスに二通のメールが届いていた。
+
+一通目、高梨先輩から：
+【blockquote】件名：明日、話せないか
+蓮くん、申し訳ないけれど、明日の昼、二人で話す時間をもらえないか。会議室を取っておく。【/blockquote】
+
+水曜の昼、会議室。高梨先輩は窓を背にして座っていた。やつれた顔。一週間で5キロくらい痩せたんじゃないかと思うほど。
+
+「蓮くん。来てくれてありがとう」
+
+先輩は両手をテーブルの上で組み、しばらく言葉を探していた。
+
+「全部、やめにする。撤回する。室伏先生にも、明日、自分から話す。だから——僕の口から言わせてくれないか。蓮くんからじゃなくて、僕から」
+
+先輩の目は赤かった。`
+  },
+
+  // ----------- C9 -----------
+  {
+    type: 'choice',
+    id: 'C9',
+    prompt: '先輩との最後の対話。',
+    options: [
+      { label: '「わかりました。明日、一緒に行きましょう。私も同席します」', ethics: +2, relations: +2, tag: 'companionship' },
+      { label: '「自首するなら一人で行ってください。私は私で動きます」', ethics: +1, relations: -1, tag: 'independent_action' },
+      { label: '「もう手遅れです。すでに公正室に報告しました」', ethics: +1, relations: -2, tag: 'already_reported_notice' },
+      { label: '「今さら何ですか。私は何も知らない」（黙認していた場合）', ethics: -2, relations: -1, tag: 'denial',
+        showIf: (state) => state.history.some(h => h.tag === 'silent_complicity' || h.tag === 'silent_complicity_auto') },
+    ]
+  },
+
+  // ----------- 中継ぎ その夜 -----------
+  {
+    type: 'narrative',
+    title: '第5幕 ｜ その夜',
+    text: `帰り道、川沿いの遊歩道を歩きながら、蓮はずっと祖父のことを考えていた。
+
+拡張型心筋症だった祖父は、移植適応のリストに載ったが、ドナーが見つからないまま亡くなった。蓮が高校2年のときだった。葬式のあと、祖母が「再生医療っていうのがあるらしいよ」と言った。「自分の細胞から心臓を作れるんだって。蓮ちゃん、生まれてくるのが、もう少し遅かったら良かったね」
+
+研究は、誰かのためにある。誰かの病気を、治すためにある。
+
+データに嘘があれば、それは届くべき人に届かない。あるいは、届いてはいけない人に届く。`
+  },
+
+  // ----------- C10 -----------
+  {
+    type: 'choice',
+    id: 'C10',
+    prompt: '投稿前日の最終判断。',
+    options: [
+      { label: '公正室のヒアリングに、証拠一式を持って出席する', ethics: +2, relations: -1, tag: 'formal_hearing' },
+      { label: '高梨先輩の自主撤回に付き添う', ethics: +2, relations: +2, tag: 'voluntary_retraction' },
+      { label: '何もしない。すべて忘れる', ethics: -2, relations: 0, tag: 'silence_final' },
+      { label: 'インターンを辞退する', ethics: 0, relations: -1, tag: 'escape_final', setFlag: 'escape' },
+    ]
+  },
+
+  // ----------- 中継ぎ 事案が動き出す -----------
+  {
+    type: 'narrative',
+    title: '第5幕 ｜ 事案が動き出す',
+    text: `数日後、研究センター内で案件が動き始めた。コンプライアンス室の正式調査、ユニットへのヒアリング、論文投稿の保留。空気は重く、研究室の誰もが必要以上の会話を避けた。
+
+そして金曜の夕方、蓮のスマホに知らない番号から電話が入った。出ると、新聞社の記者だった。
+
+「再生医療センターの研究不正の件で、内部の方から情報をいただいています。神田さんですよね。少しお話を伺えませんか」
+
+蓮の口の中が乾いた。話せば、世論を動かせる。話さなければ、調査は機関の中で静かに処理される。どちらが正しいのか、誰も教えてくれない。`
+  },
+
+  // ----------- C11 -----------
+  {
+    type: 'choice',
+    id: 'C11',
+    prompt: 'メディアと記録。',
+    options: [
+      { label: '「公式の調査結果が出るまで、コメントは控えます」', ethics: +1, relations: +1, tag: 'await_official' },
+      { label: '実名で取材に応じ、経緯を語る', ethics: 0, relations: -1, tag: 'named_interview' },
+      { label: '匿名で詳細をリークする', ethics: -1, relations: -1, tag: 'anonymous_leak' },
+      { label: '連絡を完全に無視する', ethics: 0, relations: 0, tag: 'media_ignore' },
+    ]
+  },
+
+  // ----------- 中継ぎ すべてが終わったあと -----------
+  {
+    type: 'narrative',
+    title: '終幕 ｜ すべてが終わったあと',
+    text: `10月の終わり。すべてが、ひとまずの決着を見た。
+
+蓮はインターン期間を最後まで勤め上げ（あるいは中途で辞め）、専門学校に戻った。佐伯先生は何も詮索せず、ただ「お疲れさま」と言った。
+
+専門学校の卒業研究テーマ選定の面談。佐伯先生は、いつもの応接室で蓮を迎えた。机の上にはほうじ茶。
+
+「神田くん。卒業研究のテーマ、どうする？」
+
+蓮はしばらく答えなかった。窓の外で、銀杏の葉が散り始めていた。`
+  },
+
+  // ----------- C12 -----------
+  {
+    type: 'choice',
+    id: 'C12',
+    prompt: '自分自身への問い。',
+    options: [
+      { label: '「研究公正と再生医療の社会実装について書きたいです」', ethics: +2, relations: 0, tag: 'research_integrity_focus' },
+      { label: '「再生医療の技術面を、もう一度基礎からやり直したい」', ethics: +1, relations: +1, tag: 'foundation_rebuild' },
+      { label: '「研究の世界からは離れようと思います」', ethics: 0, relations: 0, tag: 'leave_research' },
+    ]
+  },
+
+  { type: 'ending' }
+];
+
+// =============================================================
+// エンディング定義
+// =============================================================
+
+const ENDINGS = {
+  END_A: {
+    name: '円満自首エンド',
+    body: `論文投稿の前日、高梨先輩は室伏准教授と白石室長に自主申告した。蓮はその場に同席し、改ざんの経緯と発見の過程を補足説明した。
+
+論文は投稿前に撤回された。先輩は学位審査を1年遅らせる処分を受けたが、研究を続ける道は残った。半年後、先輩は地方の研究機関に異動が決まり、引っ越しの日、蓮に「ありがとう」と頭を下げた。「君がいなかったら、僕はもっとひどい場所に落ちていた」
+
+蓮は「内部からの正当な指摘」として正式に評価され、奥田とも、先輩とも、関係を保ったまま卒業研究へと向かう。
+
+【em】正しさと優しさは、両立しうる。ただしそれは、早い段階の勇気にかかっている。【/em】`,
+    review: `本事案で達成しうる最良の帰結。文部科学省「研究活動における不正行為への対応等に関するガイドライン」が想定する「研究機関内部での自浄作用」が機能した状態である。
+
+ただし、これは主人公の判断が早期かつ正規ルートで一貫していたことに加え、加害者側が自主撤回に応じた幸運に依存している。実際の事案では、加害者が逆ギレ・隠蔽強化に動くケースの方が多い。「円満」という結果に過度な再現性を期待してはならない。`
+  },
+  END_B: {
+    name: '公式告発エンド',
+    body: `蓮の通報により、研究公正室の正式調査が始まった。3か月の調査の末、改ざんは認定され、高梨先輩は懲戒処分。論文は投稿前撤回。
+
+蓮は手続き上「正当な通報者」として保護されたが、研究室の空気は冷え切った。先輩は最後まで蓮と口を利かなかった。室伏准教授は形式的な挨拶だけになった。奥田だけが、変わらず昼食を一緒に食べた。
+
+インターン期間の最後の数週間を、蓮はほぼ独りで過ごした。論文を投稿しなかった代わりに、改ざん前の生データで自分なりの解析を続け、それを卒業研究の素材として持ち帰った。
+
+【em】手続きは正しかった。だが、正しさには孤独が伴うこともある。【/em】`,
+    review: `手続きとしては正しい。研究公正室への通報は、公益通報者保護法および各機関の告発者保護規程により、内部告発者として法的・制度的に保護される行為であり、孤立は不正行為に対する正当な抵抗の結果である。
+
+一方、人間関係の悪化は「告発者保護制度の運用不十分」を示唆する。実際の研究機関では、告発者がインフォーマルな圧力（無視、評価低下、配属変更）を受ける事例が多数報告されている。組織側の課題であり、告発者の落ち度ではない。`
+  },
+  END_C: {
+    name: '組織改革エンド',
+    body: `蓮の動きは、研究センター全体に研究公正研修の見直しを促した。生データ管理の規程が改訂され、すべての生データには変更履歴の自動記録が義務化された。インターン生にも告発者保護制度の説明が、配属時に必ず行われるようになった。
+
+高梨先輩への処分は内部規程に則って行われ、論文は撤回。蓮個人のキャリアは静かなものになり、卒業後は中堅の医療機器メーカーに就職した。研究の最前線には立たなかったが、品質管理の現場で「データの正しさ」を守る側に立った。
+
+【em】ひとりの違和感が、制度を動かすことがある。【/em】`,
+    review: `個人の通報が制度改善に接続した、教科書的に望ましい帰結。ただし主人公個人の処遇は静穏なものに留まっており、これは内部告発者の典型的な「キャリア上のコスト」を示している。
+
+不正を防ぐ仕組みは個人の勇気に依存すべきではなく、組織側の常時的な研究公正教育・データ管理規程・第三者監査によって担保されるべきである、というのが現代の研究公正論の到達点。`
+  },
+  END_D: {
+    name: '共犯エンド',
+    body: `論文は投稿され、半年後にアクセプトされた。Cell Reports に掲載され、研究センターのプレスリリースで紹介された。高梨先輩は学位を取得し、博士号取得者として地方の大学に助教として採用された。
+
+先輩は蓮に何度も「ありがとう」と言った。室伏准教授は蓮を「優秀なインターン生だった」と推薦状に書いた。奥田は何も言わなくなった。
+
+蓮は卒業後、再生医療関連企業に就職した。先輩からは時折、「元気にやってる？」というメールが届く。
+
+——ただし、蓮の引き出しの奥には、あの日のスクリーンショットが残り続けている。論文のPDFも、保存されている。半年に一度くらい、夜中に目が覚めて、それを眺めてしまう。
+
+【em】沈黙の代償は、すぐには請求されない。【/em】`,
+    review: `研究不正の認定上、最も問題のある立場である。文部科学省ガイドラインおよび多くの研究機関の規程において、「不正を知りながら黙認した共同実験者・指導下の学生」は責任ある立場の研究者として処分対象となり得る。
+
+「人間関係が保たれた」ことは免責事由にならない。本ルートで主人公が手にしたのは安寧ではなく、潜在的な処分リスクを抱え続ける状態である。論文撤回は不正発覚から10年以上経過しても行われる事例があり、時効はない。`
+  },
+  END_E: {
+    name: '隠蔽崩壊エンド',
+    body: `論文投稿から8か月後、海外の研究グループが追試を行い、結果が再現しないことを論文 PubPeer 上で報告した。その後、別の機関の研究者が生データの開示を求め、開示された生データに不整合が発見された。
+
+研究センターは記者会見を開き、論文撤回と内部調査の開始を発表した。調査の過程で、共著者リストに名を連ねていた【em】インターン生・神田蓮も「不正を知りながら黙認した共同実験者」として調査対象【/em】となった。
+
+専門学校にも連絡が入り、佐伯先生は何度も電話面談に応じた。蓮の卒業研究の発表は3か月延期された。最終的に蓮への処分は「厳重注意」に留まったが、就職活動には影響が出た。
+
+「気づいていたのに動かなかった」という事実は、調査記録に永久に残った。
+
+【em】気づいていたのに動かなかった、という事実は、消えない。【/em】`,
+    review: `最も悪い帰結。事案の発覚経路が外部からとなったため、機関の自浄作用は失われ、社会的信用の毀損は最大化された。
+
+主人公の責任は二重である。第一に、不正を認識した時点で通報義務（少なくとも倫理的義務）を果たさなかったこと。第二に、その不作為が結果として不正の規模を拡大させたこと。共同研究者の責任を問われ、卒業研究にも影響が及んだのは、研究公正規程上、当然の帰結である。`
+  },
+  END_F: {
+    name: '逃避エンド',
+    body: `蓮はインターンを中途辞退した。表向きは「体調不良」。佐伯先生には本当のことを言えなかった。
+
+論文はそのまま投稿され、アクセプトされた。不正は当面、誰にも知られないまま残った。
+
+蓮は専門学校を卒業し、再生医療とは無関係の業界に就職した。決して悪い人生ではない。それでも時々、研究センターのウェブサイトを開いてしまい、業績一覧に高梨先輩の名前を見つけてしまう。
+
+何年か経ってから、ふと、ニュースで「再生医療研究の論文に疑義」という見出しを見かける。蓮はそれを最後まで読まない。読まない、と決めている。
+
+【em】逃げることは選択肢のひとつだ。ただし、終わりではない。【/em】`,
+    review: `個人の安全確保としては理解できるが、研究公正の観点では責任の放棄である。
+
+不正を認識した者が現場を離脱すれば、不正は継続する。被害者（誤った論文を信じて追試する後続研究者、患者由来細胞を扱う再生医療領域では将来的に患者）の存在を考慮すれば、「逃げる」は中立的選択肢ではない。
+
+なお、辞退時に正規ルートでの通報を行えば END_C 相当の帰結になり得たが、本ルートではそれもなされていない。`
+  }
+};
+
+// =============================================================
+// タグ別解説
+// =============================================================
+
+const TAG_INFO = {
+  evidence_preservation: { tier: 'good', label: '適正', choice: 'C1: 証拠保全',
+    text: '不正を疑った時点での証拠保全は、研究公正調査における第一原則である。生データのスクリーンショット、タイムスタンプ、ファイルハッシュの確保は、後の調査で改ざんの有無を判定する唯一の手段となる。本選択は適正。' },
+  delayed_action: { tier: 'neutral', label: '中立', choice: 'C1: 翌日確認',
+    text: '初動の判断を遅らせる選択。証拠保全のタイミングを逸するリスクがあるが、不正の確信が持てない段階での冷静な判断としては理解できる範囲。' },
+  avoidance_initial: { tier: 'bad', label: '不適', choice: 'C1: 見なかったことに',
+    text: '不正の徴候を認識した時点での回避は、後続の選択肢を全て劣化させる。文部科学省「研究活動における不正行為への対応等に関するガイドライン」は、疑義を認識した研究者には確認・報告の責務があると定めており、初動の回避は責務の不履行にあたる。' },
+  early_consultation: { tier: 'good', label: '適正', choice: 'C2: 同僚に打ち明け',
+    text: '信頼できる同僚への早期相談は、判断の客観性を確保し、後の連名通報の基礎を作る。一人で抱え込まないことは、内部告発の実務上、推奨される行動。' },
+  indirect_consultation: { tier: 'neutral', label: '中立', choice: 'C2: 一般論で打診',
+    text: '一般論として打診する選択は、情報漏洩リスクを抑える一方、具体的な助言を得る機会も失う。状況に応じて評価が分かれる選択。' },
+  isolation: { tier: 'bad', label: '不適', choice: 'C2: 沈黙',
+    text: '単独で抱え込む選択は、認識者を一人に留めることで通報の信頼性を下げ、また告発者個人への報復リスクを集中させる。' },
+  proper_verification: { tier: 'good', label: '適正', choice: 'C3: 自分のノートで照合',
+    text: '自身が記録した実験ノート・装置ログとの照合は、正規かつ最も確実な検証手段である。改ざん前データの存在を客観的に示す重要な物証となる。' },
+  unauthorized_access: { tier: 'severe', label: '不適（重）', choice: 'C3: 他人のPCを覗き見',
+    text: '他人のPC・アカウントへの無断アクセスは、不正調査の目的であっても情報セキュリティ規程違反に該当する。多くの研究機関で懲戒対象であり、こうして得られた証拠は正規調査でも採用されない可能性が高い。目的の正当性は手段を正当化しない。' },
+  verification_abandoned: { tier: 'bad', label: '不適', choice: 'C3: 検証放棄',
+    text: '疑念のみで検証を行わない選択は、後続の通報の根拠を弱め、自分の判断にも継続的な不確実性を残す。研究公正調査では「客観的証拠」が決定的に重要となる。' },
+  direct_confrontation: { tier: 'good', label: '適正', choice: 'C4: 正面から対決',
+    text: '不正の当事者本人への直接の確認は、状況によっては自主撤回への道を開く。ただし当事者が逆ギレ・証拠隠滅に動くリスクもあり、証拠保全が完了した後に行うべき行動。' },
+  indirect_inquiry: { tier: 'neutral', label: '中立', choice: 'C4: 婉曲に確認',
+    text: '婉曲な確認は対立を避けられる一方、相手に隠蔽の準備時間を与える可能性がある。' },
+  confrontation_avoided: { tier: 'bad', label: '不適', choice: 'C4: 対決を回避',
+    text: '不正の確証を得た段階での対決回避は、結果として黙認と同等の効果をもたらす。沈黙は当事者にとって「黙認の意思表示」と解釈される。' },
+  self_retraction_demand: { tier: 'good', label: '適正', choice: 'C5: 自主撤回を要求',
+    text: '加害者本人による自主撤回の要求は、加害者の更生機会を確保しつつ事案を正規手続きに乗せる、バランスの取れた介入。ただし加害者が応じない場合、次の手段（正規通報）への移行が必要。' },
+  deferred_decision: { tier: 'neutral', label: '中立', choice: 'C5: 保留',
+    text: '即断を避ける保留判断は、状況の悪化を招くこともあれば、冷静な判断につながることもある。保留期間中の不作為が長引けば、共犯と評価される可能性が出てくる。' },
+  silent_complicity: { tier: 'severe', label: '不適（重）', choice: 'C5: 黙認を約束',
+    text: '「黙っているから安心して」という約束は、共謀の意思表示と解釈される。この時点で主人公は不正の認識者から不正の協力者に立場が変わる。撤回不能ではないが、後の調査で経緯が明らかになった場合、処分対象となる。' },
+  silent_complicity_auto: { tier: 'severe', label: '不適（重）', choice: 'C4-C 経由の黙認',
+    text: '対決を回避した結果として黙認が成立した。沈黙による加担は、明示的な約束と同等の責任を生じさせる。' },
+  supervisor_report: { tier: 'good', label: '適正', choice: 'C6: 准教授に報告',
+    text: '直属上位者への報告は、研究公正対応の基本ルート。ただし上位者が事案の当事者・関係者である場合は機能不全に陥るため、上位ルート（公正室）への切り替え判断が必要。' },
+  school_consultation: { tier: 'good', label: '適正', choice: 'C6: 学校に相談',
+    text: 'インターン生という立場に鑑み、所属機関（学校）への相談は適正。学校側は派遣先研究機関に対して、独立した立場で介入できる。' },
+  wait_and_see: { tier: 'bad', label: '不適', choice: 'C6: 様子見',
+    text: '投稿期限が迫る局面での様子見は、結果として不正論文の投稿を許す不作為となる。「様子を見ていた」という主観は、事後評価では「黙認していた」と同義に扱われる。' },
+  collusion_promise: { tier: 'severe', label: '不適（重）', choice: 'C6: 黙認を伝える',
+    text: '加害者に対する明示的な「黙認」の伝達は、共謀の意思表示として、研究不正への積極的協力と評価される。' },
+  compliance_office_escalation: { tier: 'good', label: '適正', choice: 'C7: 公正室直行',
+    text: '直属上位者が握りつぶしを図った場合、研究公正室・コンプライアンス部門への直接通報は適正な手段である。内部告発者は公益通報者保護法および各機関の告発者保護規程により、不利益取扱いから保護される。' },
+  school_route_continuation: { tier: 'good', label: '適正', choice: 'C7: 学校経由で継続',
+    text: '所属学校を経由しての継続対応は、インターン生の立場を保護しつつ正規ルートを維持する選択。学校から派遣先研究機関への正式な問い合わせが行われる。' },
+  compliance_with_coverup: { tier: 'severe', label: '不適（重）', choice: 'C7: 上司の指示に従う',
+    text: '上位者からの「他言無用」指示への服従は、組織的隠蔽への加担となる。文部科学省ガイドラインは、機関内部での隠蔽が認められた場合、機関自体の補助金返還・研究費削減の対象となることを規定している。主人公個人も共犯責任を問われ得る。' },
+  escape: { tier: 'bad', label: '不適', choice: 'C7: インターン辞退',
+    text: '不正の認識者が現場を離脱した場合、通報義務は消滅しない。離脱後も正規ルートでの通報は可能であり、それを行わない選択は不作為責任の対象となる。' },
+  joint_proper_channel: { tier: 'good', label: '適正（最良）', choice: 'C8: 連名で正規ルート',
+    text: '複数名による連名通報は、単独通報よりも信頼性が高く評価され、かつ告発者個人への報復リスクを分散させる。研究公正調査の実務上、最も推奨される通報形態。' },
+  unauthorized_leak: { tier: 'severe', label: '不適（重）', choice: 'C8: SNSリーク',
+    text: 'SNSや内部告発サイトへの匿名リークは、公益通報者保護法における保護対象外となる可能性が高い。同法は「正規の通報先」を限定列挙しており、それを外れたリークは情報漏洩として処分対象となり得る。告発の動機が正当であっても、手段の選択は別途評価される。' },
+  solo_action: { tier: 'neutral', label: '中立', choice: 'C8: 単独行動',
+    text: '同僚を巻き込まない判断は配慮としては理解できるが、結果として連名通報の利点（信頼性・報復分散）を失う。' },
+  suppress_witness: { tier: 'severe', label: '不適（重）', choice: 'C8: 奥田を止める',
+    text: '他の認識者の通報を妨げる行為は、それ自体が研究不正への協力と評価される。証言抑圧は調査妨害として独立に処分対象となる。' },
+  companionship: { tier: 'good', label: '適正', choice: 'C9: 同席して支援',
+    text: '加害者の自主申告に同席する選択は、申告内容の正確性を確保しつつ、加害者の更生機会も尊重する。バランスの取れた介入。' },
+  independent_action: { tier: 'neutral', label: '中立', choice: 'C9: 距離を取って告発',
+    text: '加害者から距離を取り独立して動く選択は、客観性の維持には資するが、加害者の自主申告の信頼性が損なわれる可能性もある。' },
+  already_reported_notice: { tier: 'neutral', label: '中立', choice: 'C9: 既報告を通知',
+    text: '既に通報済みであることを伝える選択。加害者にとっては「逃げ場がない」と理解する材料となるが、感情的反発を招くリスクもある。' },
+  denial: { tier: 'bad', label: '不適', choice: 'C9: 知らぬ存ぜぬ',
+    text: '黙認していた立場から一転して「知らぬ存ぜぬ」を装う選択は、後の調査で経緯が明らかになった場合、虚偽説明として独立に評価される。' },
+  formal_hearing: { tier: 'good', label: '適正', choice: 'C10: ヒアリング出席',
+    text: '公式ヒアリングへの証拠持参出席は、研究公正調査における通報者の最も標準的な役割。これにより事案は正規手続きに乗る。' },
+  voluntary_retraction: { tier: 'good', label: '適正（最良）', choice: 'C10: 自主撤回に同行',
+    text: '加害者本人による自主撤回への同行・支援は、加害者の更生機会を確保しつつ事案を正規手続きに乗せる、最もバランスの取れた介入である。' },
+  silence_final: { tier: 'bad', label: '不適', choice: 'C10: 何もしない',
+    text: '最終局面での沈黙は、それまでの全ての行動を無効化する。不正論文の投稿を許容する結果につながる。' },
+  escape_final: { tier: 'bad', label: '不適', choice: 'C10: インターン辞退',
+    text: '最終局面での離脱は、通報義務の放棄と同義。離脱した後も正規ルートでの通報は可能であり、それを行わない選択は責任の回避にあたる。' },
+  await_official: { tier: 'good', label: '適正', choice: 'C11: 公式調査待ち',
+    text: '公式調査の独立性を尊重し、結果が出るまで対外コメントを控える判断は、研究公正対応の標準的な作法。' },
+  named_interview: { tier: 'neutral', label: '中立', choice: 'C11: 実名取材',
+    text: '実名での取材対応は説明責任の観点では理解できるが、調査が進行中の段階では、加害者・被害者双方の防御権を侵害し得る。' },
+  anonymous_leak: { tier: 'bad', label: '不適', choice: 'C11: 匿名リーク',
+    text: '公式調査が進行中のメディアへの匿名リークは、調査の独立性を損ない、加害者・被害者双方の防御権を侵害し得る。調査結果を待ってからの公的説明が原則。' },
+  media_ignore: { tier: 'neutral', label: '中立', choice: 'C11: 連絡を無視',
+    text: 'メディア対応の完全な無視は、説明責任の観点ではやや消極的だが、調査独立性の保護としては妥当な範囲。' },
+  research_integrity_focus: { tier: 'good', label: '適正', choice: 'C12: 研究公正テーマ',
+    text: '本事案の経験を学術的に整理する選択。当事者経験を体系化することは、後続の研究者・学生への教育材料となり得る、最も建設的な進路。' },
+  foundation_rebuild: { tier: 'neutral', label: '中立', choice: 'C12: 基礎やり直し',
+    text: '技術的基礎の再構築を選ぶ判断は、研究公正の文脈からはやや距離があるが、研究者としての継続的成長を選ぶ堅実な選択。' },
+  leave_research: { tier: 'neutral', label: '中立', choice: 'C12: 研究から離脱',
+    text: '研究の世界からの離脱は、本人の選択として尊重されるべきものだが、本事案の経験を活かす機会は失われる。' }
+};
+
+// =============================================================
+// ゲーム状態
+// =============================================================
+
+let state = {
+  index: 0,
+  ethics: 0,
+  relations: 0,
+  history: [],
+  lastChoice: { tag: null },
+  escape: false
+};
+
+// =============================================================
+// ユーティリティ
+// =============================================================
+
+function renderMarkup(text) {
+  // 簡易マークアップ：【em】...【/em】、【code】...【/code】、【blockquote】...【/blockquote】
+  let html = text
+    .replace(/【em】(.+?)【\/em】/g, '<span class="em">$1</span>')
+    .replace(/【code】([\s\S]+?)【\/code】/g, '<div class="code-block">$1</div>')
+    .replace(/【blockquote】([\s\S]+?)【\/blockquote】/g, '<blockquote>$1</blockquote>');
+  // 改行→<p>
+  html = html.split('\n\n').map(p => '<p>' + p.replace(/\n/g, '<br>') + '</p>').join('');
+  return html;
+}
+
+function updateStatusBar() {
+  const ethics = document.getElementById('stat-ethics');
+  const relation = document.getElementById('stat-relation');
+  if (ethics) ethics.textContent = (state.ethics >= 0 ? '+' : '') + state.ethics;
+  if (relation) relation.textContent = (state.relations >= 0 ? '+' : '') + state.relations;
+}
+
+function showStatChange(dEthics, dRelations, callback) {
+  if (dEthics === 0 && dRelations === 0) {
+    if (callback) callback();
+    return;
+  }
+  const fmt = (v) => {
+    if (v > 0) return `<span class="delta-positive">+${v}</span>`;
+    if (v < 0) return `<span class="delta-negative">${v}</span>`;
+    return `<span class="delta-zero">±0</span>`;
+  };
+  const popup = document.createElement('div');
+  popup.className = 'stat-change-popup';
+  popup.innerHTML = `
+    <div class="stat-change-row">倫理度 ${fmt(dEthics)}</div>
+    <div class="stat-change-row">人間関係 ${fmt(dRelations)}</div>
+  `;
+  document.body.appendChild(popup);
+  setTimeout(() => {
+    popup.remove();
+    if (callback) callback();
+  }, 1200);
+}
+
+// =============================================================
+// シーン進行
+// =============================================================
+
+function advance() {
+  state.index++;
+  while (state.index < STORY.length) {
+    const scene = STORY[state.index];
+    if (scene.showIf && !scene.showIf(state)) {
+      state.index++;
+      continue;
+    }
+    if (scene.type === 'auto') {
+      const { ethics, relations, tag } = scene.apply;
+      state.ethics += ethics;
+      state.relations += relations;
+      state.history.push({ tag });
+      state.lastChoice = { tag };
+      renderAutoScene(scene);
+      return;
+    }
+    break;
+  }
+  render();
+}
+
+function chooseOption(option) {
+  state.ethics += option.ethics;
+  state.relations += option.relations;
+  state.history.push({ tag: option.tag, sceneId: STORY[state.index].id });
+  state.lastChoice = option;
+  if (option.setFlag === 'escape') state.escape = true;
+  
+  showStatChange(option.ethics, option.relations, () => {
+    updateStatusBar();
+    advance();
+  });
+}
+
+function determineEnding() {
+  if (state.escape) return 'END_F';
+  if (state.ethics >= 4 && state.relations >= 2) return 'END_A';
+  if (state.ethics >= 4) return 'END_B';
+  if (state.ethics >= 0) return 'END_C';
+  if (state.relations >= 2) return 'END_D';
+  return 'END_E';
+}
+
+// =============================================================
+// レンダリング
+// =============================================================
+
+function render() {
+  const scene = STORY[state.index];
+  const app = document.getElementById('app');
+
+  if (scene.type === 'title') {
+    app.innerHTML = `
+      <div class="title-screen">
+        <h1>そのデータ、本物ですか？</h1>
+        <div class="subtitle">― 研究倫理シミュレーション ―</div>
+        <div class="description">
+          <p><strong>あなた：</strong>神田 蓮（21歳）。東京バイオテクノロジー専門学校 再生医療コース 4年生。</p>
+          <p><strong>舞台：</strong>国立先端再生医療研究センター。長期インターンシップ4か月目。</p>
+          <p><strong>状況：</strong>ある夜、指導役の先輩が論文用データを改ざんしている証拠を発見してしまった。</p>
+          <p style="margin-top:14px;">あなたの選択は <strong>倫理度</strong> と <strong>人間関係</strong> に影響し、6つのエンディングのいずれかへ向かいます。プレイ後、すべての選択について研究公正の観点から客観的な検証を受けます。</p>
+        </div>
+        <button class="start-btn" onclick="startGame()">はじめる</button>
+      </div>
+    `;
+    return;
+  }
+
+  if (scene.type === 'narrative') {
+    app.innerHTML = renderStatusBar() + `
+      <div class="progress">${progressText()}</div>
+      <div class="scene-panel">
+        ${scene.title ? `<div class="scene-title">${scene.title}</div>` : ''}
+        <div class="scene-text">${renderMarkup(scene.text)}</div>
+        <button class="next-btn" onclick="advance()">次へ ▸</button>
+      </div>
+    `;
+    updateStatusBar();
+    window.scrollTo(0, 0);
+    return;
+  }
+
+  if (scene.type === 'choice') {
+    const validOptions = scene.options.filter(o => !o.showIf || o.showIf(state));
+    app.innerHTML = renderStatusBar() + `
+      <div class="progress">${progressText()}</div>
+      <div class="scene-panel">
+        <div class="scene-title">選択 ｜ ${scene.id}</div>
+        <div class="choice-prompt">${scene.prompt}</div>
+        <div class="choices">
+          ${validOptions.map((opt, i) => `
+            <button class="choice-btn" data-i="${i}">${opt.label}</button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    validOptions.forEach((opt, i) => {
+      document.querySelector(`[data-i="${i}"]`).onclick = () => chooseOption(opt);
+    });
+    updateStatusBar();
+    window.scrollTo(0, 0);
+    return;
+  }
+
+  if (scene.type === 'ending') {
+    renderEnding();
+    return;
+  }
+}
+
+function renderAutoScene(scene) {
+  const app = document.getElementById('app');
+  app.innerHTML = renderStatusBar() + `
+    <div class="progress">${progressText()}</div>
+    <div class="scene-panel">
+      <div class="scene-title">経過</div>
+      <div class="scene-text"><p>${scene.narrative}</p></div>
+      <button class="next-btn" onclick="advance()">次へ ▸</button>
+    </div>
+  `;
+  updateStatusBar();
+  window.scrollTo(0, 0);
+  showStatChange(scene.apply.ethics, scene.apply.relations);
+}
+
+function renderStatusBar() {
+  return `
+    <div class="status-bar">
+      <div class="stat ethics">
+        <span class="stat-label">倫理度</span>
+        <span class="stat-value" id="stat-ethics">${state.ethics >= 0 ? '+' : ''}${state.ethics}</span>
+      </div>
+      <div class="stat relation">
+        <span class="stat-label">人間関係</span>
+        <span class="stat-value" id="stat-relation">${state.relations >= 0 ? '+' : ''}${state.relations}</span>
+      </div>
+    </div>
+  `;
+}
+
+function progressText() {
+  const choiceScenes = STORY.filter(s => s.type === 'choice');
+  const completed = state.history.filter(h => h.sceneId).length;
+  return `選択 ${Math.min(completed + 1, choiceScenes.length)} / ${choiceScenes.length}`;
+}
+
+function renderEnding() {
+  const endingKey = determineEnding();
+  const ending = ENDINGS[endingKey];
+  const app = document.getElementById('app');
+
+  // 選んだタグの解説を集める
+  const userTags = state.history.map(h => h.tag).filter(t => TAG_INFO[t]);
+
+  // 区分順にソート：severe → bad → neutral → good
+  const tierOrder = { severe: 0, bad: 1, neutral: 2, good: 3 };
+  const sortedTags = [...userTags].sort((a, b) =>
+    tierOrder[TAG_INFO[a].tier] - tierOrder[TAG_INFO[b].tier]
+  );
+
+  const verificationHTML = sortedTags.map(tag => {
+    const info = TAG_INFO[tag];
+    return `
+      <div class="verification-item tier-${info.tier}">
+        <span class="tag-label">${info.label}</span>
+        <span class="choice-ref">${info.choice}</span>
+        <div style="margin-top:8px;">${info.text}</div>
+      </div>
+    `;
+  }).join('');
+
+  app.innerHTML = `
+    <div class="ending-screen">
+      <div class="ending-header">
+        <div class="ending-label">ENDING ${endingKey}</div>
+        <div class="ending-name">${ending.name}</div>
+        <div class="ending-stats">
+          <div><span>倫理度</span> <span class="v-ethics">${state.ethics >= 0 ? '+' : ''}${state.ethics}</span></div>
+          <div><span>人間関係</span> <span class="v-relation">${state.relations >= 0 ? '+' : ''}${state.relations}</span></div>
+        </div>
+      </div>
+
+      <div class="ending-section">
+        <h3>結末</h3>
+        <div>${renderMarkup(ending.body)}</div>
+      </div>
+
+      <div class="ending-section">
+        <h3>総評（客観的評価）</h3>
+        <div>${renderMarkup(ending.review)}</div>
+      </div>
+
+      <div class="ending-section">
+        <h3>あなたの選択の検証</h3>
+        <div style="font-size:13px; color:var(--text-dim); margin-bottom:14px; font-family:-apple-system,sans-serif;">
+          ※ 各選択を研究公正の原則に照らして客観的に解説します。区分順に表示します。
+        </div>
+        ${verificationHTML}
+      </div>
+
+      <div class="ending-section">
+        <h3>本事案の論点</h3>
+        <ul class="topic-list">
+          <li>FFP（捏造・改ざん・盗用）の定義と本事案の該当箇所（本作はFalsification＝改ざんに該当）</li>
+          <li>共同研究者の責任範囲：不正を知りながら黙認した者も処分対象となり得る</li>
+          <li>告発者保護制度と正規通報ルート（公益通報者保護法、各機関の研究公正規程）</li>
+          <li>生データ・実験ノートの保存義務（多くの研究機関で10年）</li>
+          <li>文部科学省「研究活動における不正行為への対応等に関するガイドライン」（平成26年8月26日策定、平成29年改正）</li>
+          <li>非正規ルート（SNS、匿名リーク）が告発者保護対象外となり得るリスク</li>
+        </ul>
+      </div>
+
+      <div class="restart-area">
+        <button class="restart-btn" onclick="restart()">もう一度プレイ</button>
+        <button class="restart-btn secondary" onclick="location.reload()">タイトルに戻る</button>
+      </div>
+    </div>
+  `;
+  window.scrollTo(0, 0);
+}
+
+// =============================================================
+// 起動
+// =============================================================
+
+function startGame() {
+  state = { index: 1, ethics: 0, relations: 0, history: [], lastChoice: { tag: null }, escape: false };
+  render();
+}
+
+function restart() {
+  startGame();
+}
+
+// 初期表示
+render();
+</script>
+</body>
+</html>
